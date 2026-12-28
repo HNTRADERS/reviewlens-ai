@@ -9,7 +9,7 @@ from reviewlens.config import Settings
 from tests.fakes import LONG_TEXT, FakeTopicModel, lazy
 from ui import render
 from ui.engine import AnalysisEngine
-from ui.layout import build_app
+from ui.layout import HEAD, build_app
 from ui.samples import SAMPLES
 
 
@@ -92,3 +92,9 @@ def test_samples_are_valid_inputs(validator):
 def test_backend_never_imports_the_interface():
     code = "import sys, reviewlens; sys.exit('gradio' in sys.modules or 'ui' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+
+
+def test_page_head_carries_the_stylesheet_unchanged():
+    # Gradio's own css option would rewrite these selectors.
+    assert "@property --lens-x" in HEAD
+    assert ".gradio-container.gradio-container {" in HEAD

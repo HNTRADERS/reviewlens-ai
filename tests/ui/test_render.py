@@ -114,3 +114,22 @@ def test_percentages_do_not_overstate_certainty(score, expected):
 def test_every_engine_state_has_a_status():
     labels = {visible_text(render.status(state)) for state in EngineState}
     assert len(labels) == len(EngineState)
+
+
+@pytest.mark.parametrize("state", [EngineState.LOADING, EngineState.READY])
+def test_waiting_preview_escapes_and_shortens_the_text(state):
+    html = render.loading(state, "<script>alert(1)</script> " + "word " * 400)
+
+    assert "&lt;script&gt;" in html and "<script>" not in html
+    assert len(html) < 1500
+
+
+def test_waiting_state_without_text_has_no_preview():
+    assert "rl-scan" not in render.loading(EngineState.READY, "   ")
+
+
+def test_hero_example_is_hidden_from_screen_readers():
+    html = render.opening()
+
+    assert html.count("<h1>") == 1
+    assert '<div class="rl-lens" aria-hidden="true">' in html

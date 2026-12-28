@@ -4,7 +4,7 @@ import os
 
 from reviewlens.logging_config import configure_logging
 from ui.engine import AnalysisEngine
-from ui.layout import CSS_PATH, FORCE_LIGHT_JS, THEME, build_app
+from ui.layout import HEAD, PAGE_JS, THEME, build_app
 
 configure_logging()
 
@@ -25,8 +25,8 @@ if __name__ == "__main__":
         engine.start()
     demo.launch(
         theme=THEME,
-        css_paths=CSS_PATH,
-        js=FORCE_LIGHT_JS,
+        js=PAGE_JS,
+        head=HEAD,
         footer_links=[],
         run_history=False,  # on by default; the page promises feedback is not saved
     )

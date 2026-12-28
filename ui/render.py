@@ -14,11 +14,14 @@ from .engine import MODEL_UNAVAILABLE, EngineState
 _SYMBOLS = {Sentiment.POSITIVE: "+", Sentiment.NEUTRAL: "", Sentiment.NEGATIVE: "\u2212"}
 
 _STATUS = {
-    EngineState.LOADING: "Loading AI models",
+    EngineState.LOADING: "Loading AI models…",
     EngineState.READY: "AI analysis ready",
     EngineState.DEGRADED: "Some AI models unavailable",
     EngineState.UNAVAILABLE: "AI models unavailable",
 }
+
+_PREVIEW_CHARS = 600
+_MIN_LABELLED_SHARE = 0.14  # narrower bar parts have no room for their percentage
 
 _TITLES = {
     Stage.SENTIMENT: "Sentiment",
@@ -59,36 +62,41 @@ def input_error(message: str) -> str:
 
 
 def initial() -> str:
-    return """
-<div class="rl-panel-state">
-  <h2>Your results will appear here</h2>
-  <p>Paste feedback or pick an example, then select Analyze.</p>
+    return f"""
+<div class="rl-guide">
+  <h2>What you get back</h2>
   <dl>
-    <dt>Sentiment</dt><dd>Whether it reads as positive or negative, sentence by sentence.</dd>
-    <dt>Summary</dt><dd>A shorter version of feedback that is 40 words or longer.</dd>
-    <dt>Topic</dt><dd>What the feedback is mainly about.</dd>
+    <div><dt>Sentiment</dt>
+      <dd>Your feedback marked sentence by sentence as positive, neutral or negative.</dd></div>
+    <div><dt>Summary</dt>
+      <dd>A shorter version, for feedback of {Settings().min_summary_words} words or more.</dd>
+    </div>
+    <div><dt>Topic</dt><dd>What it is mainly about, with the runners-up.</dd></div>
   </dl>
-</div>""".replace("40 words", f"{Settings().min_summary_words} words")
+</div>"""
 
 
-def loading(state: EngineState) -> str:
+def loading(state: EngineState, text: str = "") -> str:
+    """Show the reader's own text out of focus while the models work on it."""
     if state is EngineState.LOADING:
         title, note = (
-            "Loading the AI models",
+            "Loading the AI models…",
             "The first analysis waits for them. On a new installation they are "
             "downloaded first, which can take several minutes.",
         )
     else:
-        title, note = "Analyzing your feedback", "Longer feedback takes a few seconds more."
+        title, note = "Analyzing your feedback…", "Longer feedback takes a few seconds more."
+    preview = escape(text.strip()[:_PREVIEW_CHARS])
+    scan = f'<div class="rl-scan" aria-hidden="true"><p>{preview}</p><span></span></div>'
     return (
-        '<div class="rl-panel-state rl-loading" role="status">'
-        f'<div class="rl-progress" aria-hidden="true"></div><h2>{title}</h2><p>{note}</p></div>'
+        f'<div class="rl-state rl-loading"><div role="status"><h2>{title}</h2><p>{note}</p></div>'
+        f"{scan if preview else ''}</div>"
     )
 
 
 def unexpected_failure() -> str:
     return (
-        '<div class="rl-panel-state" role="alert"><h2>The analysis did not finish</h2>'
+        '<div class="rl-state" role="alert"><h2>The analysis did not finish</h2>'
         "<p>Something went wrong before any result was produced. Your text is still in the "
         "box, so you can select Analyze to try again.</p></div>"
     )
@@ -115,7 +123,7 @@ def report(result: AnalysisReport) -> str:
         _card(Stage.SUMMARY, result, lambda r: _summary(r.summary)),
         _card(Stage.CLASSIFICATION, result, lambda r: _topics(r.classification)),
     ]
-    return "".join(parts)
+    return f'<div class="rl-report">{"".join(parts)}</div>'
 
 
 def _card(stage: Stage, result: AnalysisReport, body) -> str:
@@ -139,7 +147,9 @@ def _stage_error(error: StageError) -> str:
 def _sentiment(result: SentimentResult, text: str) -> str:
     bar = "".join(
         f'<span data-sentiment="{label}" style="flex-grow:{result.scores[label]:.4f}" '
-        f'title="{label.capitalize()} {percent(result.scores[label])}"></span>'
+        f'title="{label.capitalize()} {percent(result.scores[label])}">'
+        f"{percent(result.scores[label]) if result.scores[label] >= _MIN_LABELLED_SHARE else ''}"
+        "</span>"
         for label in Sentiment
         if result.scores[label] >= 0.005
     )
@@ -158,11 +168,11 @@ def _sentiment(result: SentimentResult, text: str) -> str:
     )
     segments = result.segments or (SegmentSentiment(text, result.label, result.confidence),)
     return (
-        f'<p class="rl-lead">{result.label.capitalize()} '
+        f'<div class="rl-sentiment"><div><p class="rl-lead">{result.label.capitalize()} '
         f"<span>{percent(result.confidence)} confidence</span></p>"
         f'<div class="rl-split" aria-hidden="true">{bar}</div>'
-        f'<ul class="rl-legend">{legend}</ul>{mixed}'
-        f'<blockquote class="rl-marked">{mark_segments(text, segments)}</blockquote>'
+        f'<ul class="rl-legend">{legend}</ul>{mixed}</div>'
+        f'<blockquote class="rl-marked">{mark_segments(text, segments)}</blockquote></div>'
     )
 
 
@@ -220,9 +230,12 @@ def _topics(result: ClassificationResult) -> str:
 # --- Static page sections ----------------------------------------------------
 
 BRAND = """
-<div class="rl-brand">
-  <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="12" cy="12" r="9"/>
-  <path d="M18.6 18.6 25 25M7.5 10h9M7.5 14h5.5"/></svg>
+<a class="rl-skip" href="#analyzer">Skip to the analyzer</a>
+<div class="rl-brand" translate="no">
+  <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M20.5 20.5 29 29" stroke="#2b1736"
+  stroke-width="5" stroke-linecap="round"/><circle cx="13" cy="13" r="10.5" fill="#fff"
+  stroke="#2b1736" stroke-width="3.5"/><path d="M8 11h10M8 15.5h6" stroke="#2b1736"
+  stroke-width="2.4" stroke-linecap="round"/></svg>
   <span>ReviewLens AI</span>
 </div>"""
 
@@ -231,12 +244,36 @@ NAVIGATION = """
   <a href="#analyzer">Analyzer</a><a href="#about">About</a>
 </nav>"""
 
-INTRO = """
-<header class="rl-intro">
-  <h1>Turn feedback into meaningful insights.</h1>
-  <p>Paste a review, survey answer or complaint in English. ReviewLens AI shows how it feels,
-  what it says in short, and what it is about.</p>
-</header>"""
+# The labels the sentiment model really gave the "Hostel complaint" example.
+_LENS_SEGMENTS = (
+    ("positive", "The hostel is close to campus and the rooms are clean."),
+    ("negative", "My roommate and I had no hot water for eleven days in January."),
+    ("neutral", "The warden was polite but kept saying that maintenance had been informed."),
+    ("positive", "Meals are served on time and the food is better than last year."),
+    ("negative", "Fees increased by fifteen percent this year without any explanation."),
+)
+
+
+def opening() -> str:
+    """The headline beside a blurred review that a lens brings into focus."""
+    marked = " ".join(
+        f'<mark data-sentiment="{label}"><span class="rl-symbol">{_SYMBOLS[Sentiment(label)]}'
+        f"</span>{text}</mark>"
+        for label, text in _LENS_SEGMENTS
+    )
+    return f"""
+<div class="rl-opening">
+  <div>
+    <h1>Turn feedback into meaningful insights.</h1>
+    <p class="rl-intro">Paste a review, survey answer or complaint in English. ReviewLens AI shows
+    how it feels, what it says in short, and what it is about.</p>
+  </div>
+  <div class="rl-lens" aria-hidden="true">
+    <p class="rl-lens-far">{marked}</p>
+    <p class="rl-lens-near">{marked}</p>
+    <span class="rl-lens-ring"></span>
+  </div>
+</div>"""
 
 
 def about(settings: Settings) -> str:
@@ -245,11 +282,11 @@ def about(settings: Settings) -> str:
 
     return f"""
 <section class="rl-about" id="about">
-  <h2>About ReviewLens AI</h2>
+  <h2>Three models, one reading</h2>
   <p>ReviewLens AI reads one piece of written feedback at a time and runs three separate
   techniques on it. Each uses a pre-trained model from Hugging Face, and if one fails the
   others still give their results.</p>
-  <div class="rl-table"><table>
+  <table>
     <thead><tr><th scope="col">Technique</th><th scope="col">What it does</th>
     <th scope="col">Model</th><th scope="col">License</th></tr></thead>
     <tbody>
@@ -265,7 +302,7 @@ def about(settings: Settings) -> str:
         <td>Ranks {len(settings.topics)} topics by how well they fit.</td>
         <td>{model(settings.topic_model.repo_id)}<br>by Moritz Laurer</td><td>MIT</td></tr>
     </tbody>
-  </table></div>
+  </table>
   <div class="rl-about-notes">
     <div><h3>Good to know</h3>
       <p>AI results can be wrong. Only English is supported, and Urdu written in Latin letters

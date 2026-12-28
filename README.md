@@ -40,6 +40,7 @@ the background. The first run downloads about 900 MB; later runs use the cache.
 - `reviewlens/` holds all processing logic and never imports the interface.
 - `ui/` holds the Gradio page: `engine.py` (one shared analyzer), `render.py`
   (results to HTML), `layout.py` (page and events) and `styles.css`.
+  The visual design is described in `DESIGN.md`.
 - `app.py` starts both.
 
 ## Hosting
