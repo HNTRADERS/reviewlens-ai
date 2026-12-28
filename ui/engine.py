@@ -4,8 +4,9 @@ import logging
 from collections.abc import Callable
 from enum import StrEnum
 from threading import Lock, Thread
+from typing import Protocol
 
-from reviewlens import AnalysisReport, ReviewAnalyzer, create_analyzer
+from reviewlens import AnalysisReport, create_analyzer
 from reviewlens.schemas import Stage
 
 logger = logging.getLogger("reviewlens.ui")
@@ -21,6 +22,14 @@ WARM_UP_TEXT = (
 )
 
 
+class CapacityError(Exception):
+    """The host has no computing time to spare. The message is safe to show."""
+
+
+class Analyzer(Protocol):
+    def analyze(self, text: object) -> AnalysisReport: ...
+
+
 class EngineState(StrEnum):
     LOADING = "loading"
     READY = "ready"
@@ -31,11 +40,14 @@ class EngineState(StrEnum):
 class AnalysisEngine:
     """Invariant: exactly one analyzer is created, so models load at most once."""
 
-    def __init__(self, factory: Callable[[], ReviewAnalyzer] = create_analyzer) -> None:
+    def __init__(
+        self, factory: Callable[[], Analyzer] = create_analyzer, *, preloaded: bool = False
+    ) -> None:
+        """With ``preloaded`` the factory has loaded the models, so ``start`` is not needed."""
         self._analyzer = factory()
         self._lock = Lock()
         self._warm_up_thread: Thread | None = None
-        self._warmed_up = False
+        self._warmed_up = preloaded
         self._broken: set[Stage] = set()
 
     def start(self) -> Thread:
@@ -61,7 +73,7 @@ class AnalysisEngine:
         """Analyze ``text`` with the shared models.
 
         A model that failed to load is retried by the backend on each request, so
-        the state recovers by itself. Raises: InvalidInputError.
+        the state recovers by itself. Raises: InvalidInputError, CapacityError.
         """
         report = self._analyzer.analyze(text)
         self._record(report)

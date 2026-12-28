@@ -9,7 +9,7 @@ from reviewlens import InvalidInputError
 from reviewlens.config import Settings
 
 from . import render
-from .engine import AnalysisEngine, EngineState
+from .engine import AnalysisEngine, CapacityError, EngineState
 from .samples import SAMPLES
 
 logger = logging.getLogger("reviewlens.ui")
@@ -64,6 +64,8 @@ def build_app(engine: AnalysisEngine, settings: Settings | None = None) -> gr.Bl
             message, results = "", render.report(engine.analyze(text))
         except InvalidInputError as error:
             message, results = render.input_error(str(error)), render.initial()
+        except CapacityError as error:
+            message, results = "", render.capacity(str(error))
         except Exception as error:
             logger.error("ui_analysis_failed", extra={"detail": type(error).__name__})
             message, results = "", render.unexpected_failure()

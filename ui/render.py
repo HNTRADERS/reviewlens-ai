@@ -86,6 +86,13 @@ def loading(state: EngineState) -> str:
     )
 
 
+def capacity(message: str) -> str:
+    return (
+        '<div class="rl-panel-state" role="alert"><h2>No GPU time available</h2>'
+        f"<p>{escape(message)}</p></div>"
+    )
+
+
 def unexpected_failure() -> str:
     return (
         '<div class="rl-panel-state" role="alert"><h2>The analysis did not finish</h2>'

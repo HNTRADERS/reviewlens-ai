@@ -5,8 +5,9 @@ colorFrom: indigo
 colorTo: gray
 sdk: gradio
 sdk_version: 6.34.0
-python_version: "3.12"
+python_version: "3.12.12"
 app_file: app.py
+suggested_hardware: zero-a10g
 short_description: Sentiment, summary and topic from written feedback
 models:
   - cardiffnlp/twitter-roberta-base-sentiment-latest
@@ -40,6 +41,12 @@ the background. The first run downloads about 900 MB; later runs use the cache.
 - `ui/` holds the Gradio page: `engine.py` (one shared analyzer), `render.py`
   (results to HTML), `layout.py` (page and events) and `styles.css`.
 - `app.py` starts both.
+
+## Hosting
+
+On a Hugging Face ZeroGPU Space, `app.py` uses `ui/zerogpu.py`: models load once at
+startup and only the analysis itself reserves a GPU. Everywhere else the app runs on
+the CPU and needs no GPU. Neither needs any secrets.
 
 ```python
 from reviewlens import create_analyzer
