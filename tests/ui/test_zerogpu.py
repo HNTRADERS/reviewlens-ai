@@ -10,7 +10,6 @@ import pytest
 from reviewlens.exceptions import InvalidInputError, ModelLoadError
 from tests.fakes import LONG_TEXT
 from ui.engine import AnalysisEngine, EngineState
-from ui.layout import build_app
 
 
 class ClientError(Exception):
@@ -21,10 +20,14 @@ class QuotaExceeded(ClientError):
     pass
 
 
+class TaskAborted(Exception):
+    pass
+
+
 @pytest.fixture
 def gpu(monkeypatch, build):
     """The adapter module with fake models; ``gpu.calls`` counts GPU requests."""
-    state = SimpleNamespace(calls=0, error=None, preloads=[])
+    state = SimpleNamespace(calls=0, error=None, created=[])
 
     def decorate(task, duration):
         def wrapper(text):
@@ -38,14 +41,13 @@ def gpu(monkeypatch, build):
 
     fake = ModuleType("spaces")
     fake.GPU = decorate
-    fake.zero = SimpleNamespace(ZeroGPUClientError=ClientError, ZeroGPUQuotaExceeded=QuotaExceeded)
+    fake.zero = SimpleNamespace(ZeroGPUClientError=ClientError, ZeroGPUTaskAborted=TaskAborted)
     monkeypatch.setitem(sys.modules, "spaces", fake)
     monkeypatch.delitem(sys.modules, "ui.zerogpu", raising=False)
     module = importlib.import_module("ui.zerogpu")
 
     def create(settings, *, preload=False):
-        assert settings.device == "cuda"
-        state.preloads.append(preload)
+        state.created.append((settings.device, preload))
         return build()
 
     monkeypatch.setattr(module, "create_analyzer", create)
@@ -60,7 +62,7 @@ def test_analysis_uses_one_gpu_call_and_models_are_preloaded_once(gpu):
     assert engine.analyze(LONG_TEXT).is_complete
     assert engine.analyze(LONG_TEXT).is_complete
     assert gpu.calls == 2
-    assert gpu.preloads == [True]
+    assert gpu.created == [("cuda", True), ("cpu", False)]
 
 
 def test_invalid_input_never_uses_gpu_time(gpu):
@@ -69,20 +71,16 @@ def test_invalid_input_never_uses_gpu_time(gpu):
     assert gpu.calls == 0
 
 
-@pytest.mark.parametrize(
-    ("error", "expected"),
-    [(QuotaExceeded("raw"), "used up"), (ClientError("raw"), "GPUs are busy")],
-)
-def test_gpu_limits_are_explained_on_the_page(gpu, error, expected):
+@pytest.mark.parametrize("error", [QuotaExceeded("0s left"), ClientError(), TaskAborted()])
+def test_cpu_takes_over_when_no_gpu_is_available(gpu, caplog, error):
     gpu.error = error
-    app = build_app(AnalysisEngine(gpu.module.ZeroGPUAnalyzer, preloaded=True))
-    run = next(event.fn for event in app.fns.values() if event.name == "run")
-    _, results, status = run(LONG_TEXT)
-    assert expected in results and "raw" not in results
-    assert "AI analysis ready" in status  # the models themselves are fine
+    with caplog.at_level("WARNING", logger="reviewlens.ui"):
+        assert gpu.module.ZeroGPUAnalyzer().analyze(LONG_TEXT).is_complete
+    assert gpu.calls == 1
+    assert [record.message for record in caplog.records] == ["gpu_refused"]
 
 
-def test_unrelated_errors_are_not_reported_as_capacity(gpu):
+def test_unrelated_errors_are_not_hidden_by_the_fallback(gpu):
     gpu.error = RuntimeError("bug")
     with pytest.raises(RuntimeError):
         gpu.module.ZeroGPUAnalyzer().analyze(LONG_TEXT)
@@ -99,4 +97,4 @@ def test_app_still_starts_when_preloading_fails(gpu, monkeypatch, build):
 
     monkeypatch.setattr(gpu.module, "create_analyzer", create)
     assert gpu.module.ZeroGPUAnalyzer().analyze(LONG_TEXT).is_complete
-    assert attempts == [True, False]
+    assert attempts == [True, False, False]

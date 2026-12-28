@@ -45,8 +45,9 @@ the background. The first run downloads about 900 MB; later runs use the cache.
 ## Hosting
 
 On a Hugging Face ZeroGPU Space, `app.py` uses `ui/zerogpu.py`: models load once at
-startup and only the analysis itself reserves a GPU. Everywhere else the app runs on
-the CPU and needs no GPU. Neither needs any secrets.
+startup and only the analysis itself reserves a GPU. When a visitor has no free GPU
+quota left, the analysis runs on the Space's CPU instead. Everywhere else the app
+runs on the CPU. No secrets are needed.
 
 ```python
 from reviewlens import create_analyzer

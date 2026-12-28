@@ -22,10 +22,6 @@ WARM_UP_TEXT = (
 )
 
 
-class CapacityError(Exception):
-    """The host has no computing time to spare. The message is safe to show."""
-
-
 class Analyzer(Protocol):
     def analyze(self, text: object) -> AnalysisReport: ...
 
@@ -73,7 +69,7 @@ class AnalysisEngine:
         """Analyze ``text`` with the shared models.
 
         A model that failed to load is retried by the backend on each request, so
-        the state recovers by itself. Raises: InvalidInputError, CapacityError.
+        the state recovers by itself. Raises: InvalidInputError.
         """
         report = self._analyzer.analyze(text)
         self._record(report)
