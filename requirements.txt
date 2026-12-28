@@ -1,0 +1,7 @@
+# Runtime dependencies (Python 3.12). torch is held at 2.13.0, the newest
+# release listed as supported by Hugging Face ZeroGPU.
+torch==2.13.0
+transformers==5.27.1
+gradio==6.34.0
+sentencepiece==0.2.3
+langdetect==1.0.9

@@ -1,0 +1,32 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Secrets and local settings
+.env
+.env.*
+*.token
+*.pem
+
+# Model weights and caches (downloaded from Hugging Face at run time)
+.cache/
+.gradio/
+flagged/
+*.safetensors
+*.bin
+*.pt
+*.onnx
+
+# Local tooling and logs
+.claude/
+CLAUDE.md
+*.log
+.DS_Store
+
+# The assignment brief belongs to the university and is not redistributed
+*.pdf
