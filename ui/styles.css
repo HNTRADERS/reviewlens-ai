@@ -63,7 +63,8 @@ button { touch-action: manipulation; }
 }
 .rl-header { align-items: center; gap: 0.25rem 1.5rem !important; flex-wrap: wrap; padding: 1rem 0; }
 .rl-header > * { flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }
-.rl-header > :nth-child(2) { order: 3; flex-basis: 100% !important; }
+/* Hugging Face floats its own badge over the top right corner, so keep that empty. */
+.rl-header > :first-child { flex-basis: 100% !important; }
 .rl-header > :nth-child(3) { margin-left: auto; }
 .rl-brand { display: flex; align-items: center; gap: 0.55rem; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
 .rl-brand svg { width: 1.9rem; height: 1.9rem; }
@@ -223,7 +224,8 @@ mark[data-sentiment="negative"] .rl-symbol { color: var(--negative-ink); }
 
 /* ---------- Wider screens ---------- */
 @media (min-width: 40rem) {
-  .rl-header > :nth-child(2) { order: 0; flex-basis: auto !important; margin-left: 1rem; }
+  .rl-header > :first-child { flex-basis: auto !important; }
+  .rl-header > :nth-child(3) { margin-left: 0; }
   .rl-sheet { padding: 2rem; }
   .rl-card { padding: 2rem; }
   .rl-lens { --reach: 6.4rem; font-size: 1.125rem; }
