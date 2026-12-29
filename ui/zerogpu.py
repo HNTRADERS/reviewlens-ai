@@ -45,7 +45,7 @@ class ZeroGPUAnalyzer:
             return create_analyzer(settings)
 
     def analyze(self, text: object) -> AnalysisReport:
-        """Analyze on a GPU, or on the CPU when ZeroGPU has none to give.
+        """Analyze on a GPU, or on the CPU when ZeroGPU has no working one to give.
 
         Raises: InvalidInputError, before any GPU time is used.
         """
@@ -55,4 +55,8 @@ class ZeroGPUAnalyzer:
         except (spaces.zero.ZeroGPUClientError, spaces.zero.ZeroGPUTaskAborted) as error:
             # Quota used up, queue timeout, or the reserved time ran out.
             logger.warning("gpu_refused", extra={"detail": f"{type(error).__name__}: {error}"})
-            return self._cpu_analyzer.analyze(source.text)
+        except spaces.zero.ZeroGPUTaskException as error:
+            # The GPU process failed, usually because its GPU did not start. A fault in
+            # our own code would fail again on the CPU, so this does not hide it.
+            logger.error("gpu_failed", extra={"detail": type(error.exception).__name__})
+        return self._cpu_analyzer.analyze(source.text)

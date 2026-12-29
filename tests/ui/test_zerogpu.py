@@ -24,6 +24,14 @@ class TaskAborted(Exception):
     pass
 
 
+class TaskFailed(Exception):
+    """Like ZeroGPUTaskException: wraps whatever went wrong in the GPU process."""
+
+    def __init__(self, exception):
+        super().__init__(type(exception).__name__)
+        self.exception = exception
+
+
 @pytest.fixture
 def gpu(monkeypatch, build):
     """The adapter module with fake models; ``gpu.calls`` counts GPU requests."""
@@ -41,7 +49,11 @@ def gpu(monkeypatch, build):
 
     fake = ModuleType("spaces")
     fake.GPU = decorate
-    fake.zero = SimpleNamespace(ZeroGPUClientError=ClientError, ZeroGPUTaskAborted=TaskAborted)
+    fake.zero = SimpleNamespace(
+        ZeroGPUClientError=ClientError,
+        ZeroGPUTaskAborted=TaskAborted,
+        ZeroGPUTaskException=TaskFailed,
+    )
     monkeypatch.setitem(sys.modules, "spaces", fake)
     monkeypatch.delitem(sys.modules, "ui.zerogpu", raising=False)
     module = importlib.import_module("ui.zerogpu")
@@ -78,6 +90,14 @@ def test_cpu_takes_over_when_no_gpu_is_available(gpu, caplog, error):
         assert gpu.module.ZeroGPUAnalyzer().analyze(LONG_TEXT).is_complete
     assert gpu.calls == 1
     assert [record.message for record in caplog.records] == ["gpu_refused"]
+
+
+def test_cpu_takes_over_when_the_gpu_is_broken(gpu, caplog):
+    gpu.error = TaskFailed(RuntimeError("No CUDA GPUs are available"))
+    with caplog.at_level("ERROR", logger="reviewlens.ui"):
+        assert gpu.module.ZeroGPUAnalyzer().analyze(LONG_TEXT).is_complete
+    assert gpu.calls == 1
+    assert [(r.message, r.detail) for r in caplog.records] == [("gpu_failed", "RuntimeError")]
 
 
 def test_unrelated_errors_are_not_hidden_by_the_fallback(gpu):
